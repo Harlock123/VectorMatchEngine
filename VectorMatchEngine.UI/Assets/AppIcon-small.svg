@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256">
+  <!-- AppIcon.svg with fewer, heavier lines, so it still reads at 16 to 24 px. make-icons.sh uses it for those sizes.
+       Drawn on a 16 px grid (16 units a pixel at 16 px). -->
+  <rect x="0" y="0" width="256" height="256" rx="48" fill="#1f2335"/>
+  <!-- two sheets: header band and body -->
+  <rect x="16" y="32" width="96" height="192" rx="16" fill="#2f3549"/>
+  <rect x="16" y="32" width="96" height="48" rx="16" fill="#7aa2f7"/>
+  <rect x="16" y="64" width="96" height="16" fill="#7aa2f7"/>
+  <rect x="144" y="32" width="96" height="192" rx="16" fill="#2f3549"/>
+  <rect x="144" y="32" width="96" height="48" rx="16" fill="#bb9af7"/>
+  <rect x="144" y="64" width="96" height="16" fill="#bb9af7"/>
+  <!-- the matched rows and the join -->
+  <rect x="16" y="144" width="96" height="48" fill="#9ece6a"/>
+  <rect x="144" y="96" width="96" height="48" fill="#9ece6a"/>
+  <path d="M112 144 H128 V128 H144 V144 H128 V160 H112 Z" fill="#9ece6a"/>
+  <rect x="96" y="128" width="64" height="32" fill="#9ece6a"/>
+</svg>

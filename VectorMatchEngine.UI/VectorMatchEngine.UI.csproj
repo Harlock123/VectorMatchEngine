@@ -7,7 +7,18 @@
     <BuiltInComInteropSupport>true</BuiltInComInteropSupport>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <AvaloniaUseCompiledBindingsByDefault>false</AvaloniaUseCompiledBindingsByDefault>
+    <!-- The release version. The program prints it when asked for its version, and the macOS
+         bundle's Info.plist carries it. -->
+    <Version>1.1.0</Version>
+    <!-- The .exe's icon on Windows (Explorer, shortcuts, the taskbar). Assets/make-icons.sh makes it from AppIcon.svg. -->
+    <ApplicationIcon>Assets\AppIcon.ico</ApplicationIcon>
   </PropertyGroup>
+  <ItemGroup>
+    <!-- The windows' icon comes from the .ico; the sources, the script and the macOS .icns stay out of the program. -->
+    <AvaloniaResource Include="Assets\AppIcon.ico" />
+    <!-- What install-desktop writes beside the Linux desktop entry. -->
+    <EmbeddedResource Include="Assets\AppIcon.png" LogicalName="AppIcon.png" />
+  </ItemGroup>
   <ItemGroup>
     <!-- Avalonia versions are pinned exactly rather than floated on "11.*", which was
          silently resolving the family to mismatched versions at restore time.

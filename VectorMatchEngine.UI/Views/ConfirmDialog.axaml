@@ -1,6 +1,7 @@
 <Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         x:Class="VectorMatchEngine.UI.Views.ConfirmDialog"
+        Icon="/Assets/AppIcon.ico"
         Title="{Binding Title}"
         Width="440" SizeToContent="Height"
         WindowStartupLocation="CenterOwner"

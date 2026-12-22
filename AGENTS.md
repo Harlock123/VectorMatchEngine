@@ -14,13 +14,16 @@ Microsoft.Extensions.DependencyInjection). It runs on Windows, macOS and Linux, 
 ## Commands
 
 ```bash
-dotnet build VectorMatchEngine.sln             # the SDK version is in global.json (8.0.407, latestFeature)
+dotnet build VectorMatchEngine.sln -warnaserror   # the SDK version is in global.json (10.0.100, latestFeature)
+dotnet test VectorMatchEngine.sln               # VectorMatchEngine.Tests (xUnit)
 dotnet run --project VectorMatchEngine.UI      # set the SQL Server connection string under Settings
 dotnet ef migrations add <Name> --project VectorMatchEngine.Data --startup-project VectorMatchEngine.Data
 dotnet restore -p:ContinuousIntegrationBuild=true    # fails if the packages drifted from the lock files
+VectorMatchEngine.UI/Assets/make-icons.sh       # re-render the icons after changing AppIcon.svg
+VectorMatchEngine.UI/bin/.../VectorMatchEngine.UI --version          # prints "VectorMatchEngine 1.1.0"
 ```
 
-- There are no tests in the repository yet.
+- `VectorMatchEngine.Tests/` covers the desktop entry only; the matching path is still checked by hand.
 - `VECTORMATCH_CONNECTION` overrides the placeholder connection string that `DesignTimeDbContextFactory` gives
   `dotnet ef`. The app itself reads its connection string from its settings file.
 
@@ -49,6 +52,7 @@ dotnet restore -p:ContinuousIntegrationBuild=true    # fails if the packages dri
     applies must-match fields, tracks each record's two best partners for the runner-up, keeps one match per
     record greedily, and blocks on exact field vectors or random-hyperplane LSH.
   - `Models/`: plain request and result types.
+  - `Desktop/DesktopEntry.cs`: the Linux launcher entry behind `install-desktop`.
 - `VectorMatchEngine.Data/`: EF Core.
   - `AppDbContext.cs`, `Entities/`, `Migrations/`, and `Repositories/` (datasets and match jobs).
   - `SqlVectorStore.cs`: matching inside SQL Server 2025 / Azure SQL with `VECTOR` and `VECTOR_DISTANCE`. It
@@ -57,6 +61,8 @@ dotnet restore -p:ContinuousIntegrationBuild=true    # fails if the packages dri
     `IngestExcelAsync` (to the database) and `VectorizeToSpreadsheetAsync` (to a file, no database) share
     `ReadAndVectorizeAsync`; `IngestExcelAsync` and `LoadVectorWorkbookAsync` share `SaveDatasetAsync`.
 - `VectorMatchEngine.UI/`: the Avalonia app.
+  - `Program.cs` answers `--version`/`-v` and `install-desktop`/`uninstall-desktop` before Avalonia starts.
+  - `Assets/`: the icon (see the rule below).
   - `App.axaml.cs` registers every service and view model in the DI container and applies migrations.
   - `AppSettings.cs` and `AppSettingsDbContextFactory.cs`: the settings file and a context factory that rereads
     the connection string on every call.
@@ -101,6 +107,21 @@ dotnet restore -p:ContinuousIntegrationBuild=true    # fails if the packages dri
   `Avalonia.Controls.DataGrid` at 11.3.13; the README explains the security advisories behind each.
   - `RestorePackagesWithLockFile` is on: commit the updated `packages.lock.json` files with any package change.
   - `NuGetAuditMode=all` reports vulnerable transitive packages as build warnings.
+- **The icon** is drawn in `VectorMatchEngine.UI/Assets/AppIcon.svg` (and `AppIcon-small.svg`, on a pixel grid
+  for 16 to 24 px). `Assets/make-icons.sh` renders them into `AppIcon.ico` (the .exe's `ApplicationIcon`, and
+  every window's `Icon`), `AppIcon.png` (embedded, written out by `install-desktop`) and `AppIcon.icns`; commit
+  what it writes. A new window needs `Icon="/Assets/AppIcon.ico"`. On macOS the build (`build.yml`, on a
+  `macos-15` runner; the rest on Linux) puts the program in `VectorMatchEngine.app` with `AppIcon.icns` and
+  `packaging/macos/Info.plist`, then `codesign --force --sign -` seals the whole bundle ad hoc and
+  `codesign --verify --deep --strict` checks it; the arm64 build must start there (`--version`). There's no
+  developer ID or notarization, so users click **Open Anyway** in System Settings › Privacy & Security, with
+  `xattr -dr com.apple.quarantine VectorMatchEngine.app` as the fallback (README, `packaging/release-install.md`,
+  the `latest` notes in `build.yml`). On Linux, `install-desktop` writes
+  `~/.local/share/applications/vectormatchengine.desktop` and the PNG; its `StartupWMClass` is the window's X11
+  class, the assembly name `VectorMatchEngine.UI`, so don't rename the assembly without changing it.
+- **One self-extracting file.** CI publishes with `PublishSingleFile`, self-contained,
+  `IncludeNativeLibrariesForSelfExtract` and `IncludeAllContentForSelfExtract` (keep the second even though the
+  SDK warns about it), so each download is one program.
 - **UI details that fail quietly:**
   - `Styles/AppStyles.axaml` must use `DynamicResource`, not `StaticResource`, or the app throws at start-up.
   - The results grid binds `ExpandoObject` rows through `ExpandoPropertyAccessorPlugin`, keyed `A0`/`B0`,
@@ -108,8 +129,9 @@ dotnet restore -p:ContinuousIntegrationBuild=true    # fails if the packages dri
 
 ## Making a change
 
-- Build with no warnings, and run the full import, match and export path against a SQL Server by hand, since
-  there are no automated tests.
+- Build with no warnings (CI builds with `-warnaserror`), run the tests, and run the full import, match and
+  export path against a SQL Server by hand, since the tests don't cover it.
 - Update `README.md` when behaviour, the schema or a pinned version changes.
 
-There is no CI workflow in this repository.
+CI (`.github/workflows/build.yml`) builds, tests and publishes every push; see the README's "Builds and the
+icon".

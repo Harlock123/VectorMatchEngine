@@ -1,0 +1,44 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256">
+  <!-- VectorMatchEngine's icon: two spreadsheets with no shared key, and the row each has for the same record
+       joined by the match, on the dark panel the AVA apps share.
+       The source of AppIcon.ico, AppIcon.png and AppIcon.icns: run make-icons.sh after changing it.
+       AppIcon-small.svg is the same picture with fewer lines, for 24 px and under. -->
+  <defs>
+    <linearGradient id="panel" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#24283b"/>
+      <stop offset="1" stop-color="#16161e"/>
+    </linearGradient>
+    <linearGradient id="sheet" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#2f3549"/>
+      <stop offset="1" stop-color="#1a1b26"/>
+    </linearGradient>
+  </defs>
+  <rect x="8" y="8" width="240" height="240" rx="52" fill="url(#panel)"/>
+  <rect x="8.5" y="8.5" width="239" height="239" rx="51.5" fill="none" stroke="#7aa2f7" stroke-opacity="0.55" stroke-width="5"/>
+
+  <!-- the first spreadsheet (blue header) -->
+  <rect x="30" y="44" width="86" height="168" rx="14" fill="url(#sheet)" stroke="#7aa2f7" stroke-width="5"/>
+  <path d="M30 70 V58 A14 14 0 0 1 44 44 H102 A14 14 0 0 1 116 58 V70 Z" fill="#7aa2f7"/>
+  <g fill="#565f89">
+    <rect x="42" y="84" width="62" height="12" rx="6"/>
+    <rect x="42" y="106" width="62" height="12" rx="6"/>
+    <rect x="42" y="172" width="62" height="12" rx="6"/>
+    <rect x="42" y="194" width="40" height="8" rx="4"/>
+  </g>
+
+  <!-- the second spreadsheet (purple header), its rows in another order -->
+  <rect x="140" y="44" width="86" height="168" rx="14" fill="url(#sheet)" stroke="#bb9af7" stroke-width="5"/>
+  <path d="M140 70 V58 A14 14 0 0 1 154 44 H212 A14 14 0 0 1 226 58 V70 Z" fill="#bb9af7"/>
+  <g fill="#565f89">
+    <rect x="152" y="84" width="62" height="12" rx="6"/>
+    <rect x="152" y="150" width="62" height="12" rx="6"/>
+    <rect x="152" y="172" width="62" height="12" rx="6"/>
+    <rect x="152" y="194" width="40" height="8" rx="4"/>
+  </g>
+
+  <!-- the match: the same record's row in each, joined -->
+  <rect x="38" y="128" width="70" height="30" rx="10" fill="#9ece6a"/>
+  <rect x="148" y="106" width="70" height="30" rx="10" fill="#9ece6a"/>
+  <path d="M108 143 C128 143 128 121 148 121" fill="none" stroke="#9ece6a" stroke-width="10" stroke-linecap="round"/>
+  <circle cx="128" cy="132" r="13" fill="#e0af68" stroke="#1a1b26" stroke-width="4"/>
+</svg>

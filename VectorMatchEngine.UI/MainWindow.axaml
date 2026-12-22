@@ -4,6 +4,7 @@
         xmlns:v="using:VectorMatchEngine.UI.Views"
         x:Class="VectorMatchEngine.UI.MainWindow"
         x:DataType="vm:MainViewModel"
+        Icon="/Assets/AppIcon.ico"
         Title="Vector Match Engine"
         MinWidth="1100" MinHeight="700"
         Width="1280" Height="820"

@@ -1,6 +1,8 @@
-# Every push: build, then publish VectorMatchEngine as a self-contained single-file program for
-# Windows, macOS and Linux on Intel/AMD and ARM. The builds are attached to the workflow run; pushes to the
-# default branch also refresh the "latest" pre-release, and a v* tag (e.g. v0.1.0) makes a proper release.
+# Every push: build (warnings are errors) and test, then publish VectorMatchEngine as a self-contained
+# single-file program for Windows, macOS and Linux on Intel/AMD and ARM. Windows and Linux are cross-published
+# from Ubuntu; macOS is built on a macos-15 runner, where the program goes in VectorMatchEngine.app with its
+# icon and the bundle is signed ad hoc. The builds are attached to the workflow run; pushes to the default
+# branch also refresh the "latest" pre-release, and a v* tag (e.g. v1.1.0) makes a proper release.
 name: Build
 
 on:
@@ -30,13 +32,16 @@ jobs:
       - uses: actions/checkout@v7
       - uses: actions/setup-dotnet@v6
         with:
-          dotnet-version: '10.0.x'
+          dotnet-version: '10.0.401' # pinned: 10.0.403 won't download (HTTP 409 from Microsoft, 2026-10-25)
       - name: Build
-        run: dotnet build VectorMatchEngine.sln -c Release
+        run: dotnet build VectorMatchEngine.sln -c Release -warnaserror
+      - name: Test
+        run: dotnet test VectorMatchEngine.sln -c Release --no-build
 
   publish:
     needs: build
-    runs-on: ubuntu-24.04  # pinned: ubuntu-latest moves to 26 on 2026-10-19
+    # macOS on a Mac, where codesign can seal the app bundle; the rest cross-publish from Ubuntu.
+    runs-on: ${{ startsWith(matrix.rid, 'osx-') && 'macos-15' || 'ubuntu-24.04' }}  # pinned: ubuntu-latest moves to 26 on 2026-10-19
     strategy:
       fail-fast: false
       matrix:
@@ -53,7 +58,7 @@ jobs:
       - uses: actions/checkout@v7
       - uses: actions/setup-dotnet@v6
         with:
-          dotnet-version: '10.0.x'
+          dotnet-version: '10.0.401' # pinned: 10.0.403 won't download (HTTP 409 from Microsoft, 2026-10-25)
       - name: Publish ${{ matrix.rid }}
         # IncludeAllContentForSelfExtract bundles any content files too; AppContext.BaseDirectory then
         # points at the extraction folder, so they are found wherever the program is started from.
@@ -66,16 +71,47 @@ jobs:
           -p:EnableCompressionInSingleFile=true
           -p:DebugType=none
           -o publish/${{ matrix.rid }}
+      - name: Check the Linux build starts
+        if: matrix.rid == 'linux-x64'
+        run: |
+          out="$(publish/linux-x64/VectorMatchEngine.UI --version)"
+          echo "$out"
+          [[ "$out" == "VectorMatchEngine "* ]]
       - name: Package
-        # Windows gets a zip; everything else a tar.gz, which keeps the executable bit.
+        # Windows gets a zip; everything else a tar.gz, which keeps the executable bit. On macOS the program
+        # goes in an app bundle, VectorMatchEngine.app, with its icon, so Finder and the Dock show it and it
+        # opens without a Terminal window. codesign signs the whole bundle ad hoc (there's no developer ID),
+        # which seals Info.plist and the icon into the signature; an unsealed bundle is called "damaged".
+        shell: bash
         run: |
           mkdir -p artifacts
           name="VectorMatchEngine-${{ matrix.rid }}"
+          version="$(sed -n 's:.*<Version>\(.*\)</Version>.*:\1:p' VectorMatchEngine.UI/VectorMatchEngine.UI.csproj)"
+          repo="$PWD"
           cd publish/${{ matrix.rid }}
           cp ../../README.md .
           if [ -f ../../LICENSE ]; then cp ../../LICENSE .; fi
           if [[ "${{ matrix.rid }}" == win-* ]]; then
             zip -9 -r "../../artifacts/$name.zip" .
+          elif [[ "${{ matrix.rid }}" == osx-* ]]; then
+            app=VectorMatchEngine.app
+            mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
+            mv VectorMatchEngine.UI "$app/Contents/MacOS/VectorMatchEngine.UI"
+            chmod +x "$app/Contents/MacOS/VectorMatchEngine.UI"
+            cp "$repo/VectorMatchEngine.UI/Assets/AppIcon.icns" "$app/Contents/Resources/AppIcon.icns"
+            sed "s/__VERSION__/$version/g" "$repo/packaging/macos/Info.plist" > "$app/Contents/Info.plist"
+            plutil -lint "$app/Contents/Info.plist"
+            codesign --force --sign - "$app"
+            codesign --verify --deep --strict --verbose=2 "$app"
+            codesign --display --verbose=2 "$app" 2>&1 | grep -E '^(Identifier|Format|Signature|Sealed Resources)'
+            # The arm64 one runs here (the runner is Apple silicon): it must start and print its version.
+            if [[ "${{ matrix.rid }}" == osx-arm64 ]]; then
+              out="$("$app/Contents/MacOS/VectorMatchEngine.UI" --version)"
+              echo "$out"
+              [[ "$out" == "VectorMatchEngine $version" ]]
+            fi
+            # COPYFILE_DISABLE: no ._ AppleDouble files for the Mac's extended attributes.
+            COPYFILE_DISABLE=1 tar -czf "../../artifacts/$name.tar.gz" .
           else
             chmod +x VectorMatchEngine.UI
             tar -czf "../../artifacts/$name.tar.gz" .
@@ -98,6 +134,13 @@ jobs:
           merge-multiple: true
           # The builds were uploaded as their own .zip/.tar.gz files: keep them that way.
           skip-decompress: true
+      # A tagged release's notes start with packaging/release-install.md.
+      - uses: actions/checkout@v7
+        with:
+          path: source
+          sparse-checkout: |
+            packaging/release-install.md
+          sparse-checkout-cone-mode: false
       - name: Release
         env:
           GH_TOKEN: ${{ github.token }}
@@ -105,9 +148,10 @@ jobs:
         run: |
           # Retry GitHub API calls a few times: a transient error must not leave a half-done release.
           retry() { for i in 1 2 3 4; do "$@" && return 0; echo "attempt $i failed: $*" >&2; sleep $((i * 15)); done; return 1; }
-          notes="Built automatically from ${GITHUB_SHA::7} on main. Unzip or untar and run VectorMatchEngine.UI (./VectorMatchEngine.UI on Linux and macOS, VectorMatchEngine.UI.exe on Windows)."
+          notes="Built automatically from ${GITHUB_SHA::7} on main. Unzip or untar, then: on Windows run VectorMatchEngine.UI.exe; on macOS, open VectorMatchEngine.app; the first time macOS won't open it (it isn't signed with an Apple developer ID), so click Open Anyway in System Settings, Privacy & Security (if it says the app is damaged instead, run xattr -dr com.apple.quarantine VectorMatchEngine.app in Terminal once, in the folder you unpacked it to); on Linux run ./VectorMatchEngine.UI, and ./VectorMatchEngine.UI install-desktop to add it to the app launcher. It needs a SQL Server to talk to: set the connection string under Settings."
           if [[ "$GITHUB_REF_TYPE" == tag ]]; then
-            retry gh release create "$GITHUB_REF_NAME" artifacts/* --title "VectorMatchEngine $GITHUB_REF_NAME" --generate-notes
+            retry gh release create "$GITHUB_REF_NAME" artifacts/* --title "VectorMatchEngine $GITHUB_REF_NAME" \
+              --notes-file source/packaging/release-install.md --generate-notes  # how to install, then the changelog
           elif gh release view latest >/dev/null 2>&1; then
             # A rolling pre-release of the newest main build, updated in place and never deleted: replace the
             # files first (the old release stays usable if this fails), then move the tag, then the notes.

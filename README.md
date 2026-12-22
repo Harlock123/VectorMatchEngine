@@ -41,11 +41,37 @@ are close enough — ranked, reviewable side-by-side, and exportable to Excel.
 
 ---
 
+## Download
+
+Each release on the [Releases page](../../releases) (and the rolling `latest` pre-release of `main`) has one
+download per system, a single self-contained program with everything inside, so there is no .NET to install.
+You still need a SQL Server to talk to (see [Requirements](#requirements)).
+
+| System | Download |
+|---|---|
+| Windows | `win-x64`, `win-arm64` or `win-x86` (.zip): unzip and run `VectorMatchEngine.UI.exe` |
+| macOS | `osx-arm64` for Apple silicon, `osx-x64` for Intel (.tar.gz): untar and open `VectorMatchEngine.app` |
+| Linux | `linux-x64`, `linux-arm64` or `linux-arm` (.tar.gz): untar and run `./VectorMatchEngine.UI` |
+
+**macOS:** the archive holds `VectorMatchEngine.app`, with its icon; drag it to Applications if you like. It is
+signed ad hoc but not with an Apple developer ID or notarised, so the first time macOS won't open it: choose
+**Done**, then open **System Settings › Privacy & Security**, scroll down to the note about VectorMatchEngine and
+click **Open Anyway**. After that it opens like any other app. If macOS says instead that it "is damaged and
+can't be opened", clear the download mark once, in Terminal in the folder the app is in:
+`xattr -dr com.apple.quarantine VectorMatchEngine.app`.
+
+**Linux:** `chmod +x VectorMatchEngine.UI` if your extractor dropped the executable bit. To put it in the app
+launcher with its icon, run `./VectorMatchEngine.UI install-desktop` once (it writes
+`~/.local/share/applications/vectormatchengine.desktop` and the icon beside it, no root needed;
+`uninstall-desktop` takes them away). If you move the program, run it again.
+
+`VectorMatchEngine.UI --version` prints the version on every system.
+
 ## Requirements
 
 | | |
 |---|---|
-| **.NET 10 SDK** | `dotnet --version` should report 8.0 or later. Pinned via `global.json`. |
+| **.NET 10 SDK** | Only to build from source: `dotnet --version` should report 10.0 or later. Pinned via `global.json`. |
 | **SQL Server** | Local (Express / Developer / LocalDB) or remote. The app creates its own database and schema. |
 
 Runs on Windows, macOS, and Linux.
@@ -357,7 +383,11 @@ VectorMatchEngine.Core/     Excel I/O, ML.NET vectorization, cosine similarity, 
                             Pure logic — no UI, no database dependencies
 VectorMatchEngine.Data/     EF Core entities, DbContext, repositories, migrations,
                             and the DataService orchestrator the UI calls
+VectorMatchEngine.Core/Desktop/   the Linux desktop entry behind install-desktop
 VectorMatchEngine.UI/       Avalonia MVVM desktop app — views, view models, DI, navigation
+  Assets/                   AppIcon.svg and make-icons.sh, which renders the .ico, .png and .icns
+VectorMatchEngine.Tests/    xUnit tests (the desktop entry so far)
+packaging/                  macOS Info.plist for VectorMatchEngine.app, and the release notes' install section
 ```
 
 ### Database schema
@@ -378,6 +408,28 @@ job that still cites it.
 ---
 
 ## Development
+
+```bash
+dotnet build VectorMatchEngine.sln -warnaserror
+dotnet test VectorMatchEngine.sln
+```
+
+### Builds and the icon
+
+Every push builds (warnings are errors), runs the tests and publishes a single self-contained file for each
+of `win-x64`, `win-x86`, `win-arm64`, `linux-x64`, `linux-arm64`, `linux-arm`, `osx-x64` and `osx-arm64`
+(`.github/workflows/build.yml`). Windows and Linux are cross-published from Ubuntu; macOS is built on a
+`macos-15` runner, which puts the program in `VectorMatchEngine.app` with `packaging/macos/Info.plist`, seals
+the bundle with an ad hoc signature and starts the arm64 one with `--version`. Pushes to `main` refresh the
+`latest` pre-release; a `v*` tag makes a release whose notes start with `packaging/release-install.md`. The
+version is `<Version>` in `VectorMatchEngine.UI/VectorMatchEngine.UI.csproj`.
+
+The program has its own icon: in the Windows `.exe`, in every window, in the macOS bundle and in the Linux
+desktop entry. All of them come from `VectorMatchEngine.UI/Assets/AppIcon.svg` (and `AppIcon-small.svg` for
+24 px and under); after changing either, run `VectorMatchEngine.UI/Assets/make-icons.sh` (needs
+`rsvg-convert` and ImageMagick) and commit what it writes.
+
+### Migrations
 
 Regenerate the EF Core migration after changing an entity:
 
